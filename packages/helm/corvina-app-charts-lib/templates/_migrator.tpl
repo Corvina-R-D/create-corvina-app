@@ -32,7 +32,7 @@ spec:
           volumeMounts:
             {{- include "corvina-app-charts-lib.kubeApiAccessVolumeMount" . | nindent 12 }}
           resources:
-            {{- include "corvina-app-charts-lib.resources" (dict "context" . "resources" .Values.service.resources) | nindent 12 }}
+            {{- include "corvina-app-charts-lib.resources" (dict "context" . "resources" (.Values.migrator.resources | default .Values.service.resources)) | nindent 12 }}
         {{- range .Values.migrator.waitFor }}
         - name: {{ .name }}
           image: {{ include "corvina-app-charts-lib.image.k8sWaitFor" $ }}
@@ -49,7 +49,7 @@ spec:
           volumeMounts:
             {{- include "corvina-app-charts-lib.kubeApiAccessVolumeMount" $ | nindent 12 }}
           resources:
-            {{- include "corvina-app-charts-lib.resources" (dict "context" $ "resources" $.Values.service.resources) | nindent 12 }}
+            {{- include "corvina-app-charts-lib.resources" (dict "context" $ "resources" ($.Values.migrator.resources | default $.Values.service.resources)) | nindent 12 }}
         {{- end }}
       containers:
       - name: service
@@ -58,7 +58,7 @@ spec:
           {{- include "corvina-app-charts-lib.containerSecurityContext" . | nindent 10 }}
         imagePullPolicy: {{ .Values.imagePullPolicy }}
         resources:
-          {{- include "corvina-app-charts-lib.resources" (dict "context" . "resources" .Values.service.resources) | nindent 10 }}
+          {{- include "corvina-app-charts-lib.resources" (dict "context" . "resources" (.Values.migrator.resources | default .Values.service.resources)) | nindent 10 }}
         envFrom:
         - configMapRef:
             name: service-config
@@ -77,7 +77,8 @@ Values: migrator.envVar.START_FEATURES, migrator.backoffLimit (default 100), mig
   migrator.postgresService: the postgresql service to wait for (tpl allowed, default service.postgresHost),
   migrator.waitFor: [{name, service}] or [{name, args}] more init containers waiting for a service, or
     for anything else with the k8s-wait-for args (tpl allowed),
-  plus the service.* image, resources and env values
+  migrator.resources: its containers' resources (default service.resources),
+  plus the service.* image and env values
 */}}
 {{- define "corvina-app-charts-lib.migrator" -}}
 {{- $job := include "corvina-app-charts-lib.migrator.job" . }}

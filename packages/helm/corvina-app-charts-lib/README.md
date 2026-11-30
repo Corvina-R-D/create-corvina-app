@@ -108,6 +108,7 @@ examples. Maps merge with the defaults (`null` drops a key), lists replace them.
 |---|---|---|
 | `appName` | chart name without `corvina-app-` | gateway, certificate and issuer names |
 | `verticalAutoscaling.enabled` | false | recommend-only VPAs from `corvina-app-charts-lib.appVpas` (app chart `templates/vpa.yaml`): the workloads of the listed templates, postgresql, redis, RabbitMQ, the generated gateway, istiod and the stasher instances; same keys as corvina-k8s corvina-common. postgresql gets a CPU recommendation only (`cpuOnly`): its working set counts the page cache |
+| `migrator.resources` | `service.resources` | resources of the migrator Job's containers, so the service can be sized on its own |
 | `rabbitmq.memoryHighWatermarkRelative` | 1.0 | RabbitMQ memory alarm, relative to the operator's `total_memory_available_override_value` (80% of the limit): 1.0 is 80% of the limit. RabbitMQ's own 0.4 would be 32% |
 | `rabbitmq.walMaxSizeBytes` | 67108864 | `raft.wal_max_size_bytes`: quorum queues keep their log in memory until the WAL rolls over; 0 leaves RabbitMQ's 512MiB |
 | `priorityClassName` | none | PriorityClass of the app, service and RabbitMQ pods (corvina-k8s `charts/priority-classes`); per component `app.`, `service.`, `rabbitmq.`, `gateway.priorityClassName` |
