@@ -7,18 +7,30 @@ global:
     enabled: false
   proxy:
     clusterDomain: {{ .StateValues.clusterDomain }}
+  # istiod's own pod (the chart reads global.priorityClassName)
+  {{- if .StateValues | get "podPriorityClasses" false }}
+  priorityClassName: corvina-platform
+  {{- end }}
 pilot:
   autoscaleEnabled: false
-  priorityClassName: corvina-platform
   env:
     PILOT_SCOPE_GATEWAY_TO_NAMESPACE: true
   resources:
+{{- if .StateValues | get "resourceShape" false }}
+    # memory request = limit, no CPU limit: VPA targets 90-104Mi across the addon apps (internal-qa, 2026-11)
+    requests:
+      cpu: 10m
+      memory: 160Mi
+    limits:
+      memory: 160Mi
+{{- else }}
     requests:
       cpu: 50m
       memory: 128Mi
     limits:
       cpu: 500m
       memory: 256Mi
+{{- end }}
 meshConfig:
   discoverySelectors:
   - matchLabels:
