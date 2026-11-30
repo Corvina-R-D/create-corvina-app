@@ -3,6 +3,13 @@ global:
 # recommend-only VerticalPodAutoscalers (templates/vpa.yaml): the cluster needs the VPA CRD
 verticalAutoscaling:
   enabled: {{ .StateValues | get "deployVpaObjects" false }}
+# corvina-k8s pod policy, per environment:
+# - podPriorityClasses: the cluster has corvina-k8s' priority-classes release (a pod naming a
+#   missing PriorityClass is refused)
+# - resourceShape: no CPU limits and memory request = limit; size the containers in
+#   values.<env>.yaml first, or every container reserves its limit
+priorityClassName: "{{ if .StateValues | get "podPriorityClasses" false }}corvina-standard{{ end }}"
+resourceShape: {{ .StateValues | get "resourceShape" false }}
 # client TLS parameters in the ingress access logs
 tlsClientLogging: {{ .StateValues | get "tlsClientLogging" false }}
 
@@ -47,6 +54,7 @@ postgresql:
     {{- toYaml .StateValues.images.postgresql | nindent 4 }}
   primary:
     clusterDomain: {{ .StateValues.clusterDomain }}
+    priorityClassName: "{{ if .StateValues | get "podPriorityClasses" false }}corvina-standard{{ end }}"
     # admit the pods of the namespace and prometheus
     networkPolicy:
       allowExternal: false
@@ -69,11 +77,13 @@ postgresql:
       size: 10Gi
     resources:
       limits:
+        {{- if not (.StateValues | get "resourceShape" false) }}
         cpu: "1"
+        {{- end }}
         memory: "2Gi"
       requests:
         cpu: "250m"
-        memory: "256Mi"
+        memory: "{{ if .StateValues | get "resourceShape" false }}2Gi{{ else }}256Mi{{ end }}"
   global:
     storageClass: "ssd-retain"
     postgresql:
@@ -171,14 +181,17 @@ redis:
         type: RuntimeDefault
     resources:
       limits:
+        {{- if not (.StateValues | get "resourceShape" false) }}
         cpu: "250m"
+        {{- end }}
         memory: "128Mi"
       requests:
         cpu: "10m"
-        memory: "64Mi"
+        memory: "{{ if .StateValues | get "resourceShape" false }}128Mi{{ else }}64Mi{{ end }}"
   replica:
     replicaCount: 0
   master:
+    priorityClassName: "{{ if .StateValues | get "podPriorityClasses" false }}corvina-standard{{ end }}"
     containerSecurityContext:
       enabled: true
       runAsUser: 1001
@@ -191,11 +204,13 @@ redis:
         type: RuntimeDefault
     resources:
       limits:
+        {{- if not (.StateValues | get "resourceShape" false) }}
         cpu: "1"
+        {{- end }}
         memory: "2Gi"
       requests:
         cpu: "100m"
-        memory: "512Mi"
+        memory: "{{ if .StateValues | get "resourceShape" false }}2Gi{{ else }}512Mi{{ end }}"
 [|- end |]
 
 [| if .RabbitEnabled -|]
