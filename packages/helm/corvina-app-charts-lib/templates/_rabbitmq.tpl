@@ -3,6 +3,11 @@ RabbitMQ cluster, its PodDisruptionBudget, the fake default user for minikube an
 Values:
   rabbitmq.clusterName, rabbitmq.replicas, rabbitmq.image, rabbitmq.storageClass, rabbitmq.storageSize,
   rabbitmq.resources, rabbitmq.fakeAuth, rabbitmq.additionalConfig (extra rabbitmq.conf lines)
+  rabbitmq.memoryHighWatermarkRelative: memory alarm relative to the operator's
+    total_memory_available_override_value (80% of the memory limit); default 1.0, the alarm at 80%
+    of the limit. RabbitMQ's own default, 0.4, puts it at 32% of the limit.
+  rabbitmq.walMaxSizeBytes: raft.wal_max_size_bytes; default 64MiB, 0 leaves RabbitMQ's 512MiB.
+    Quorum queues keep their log in memory until the WAL rolls over.
   rabbitmq.topology.queues: [{name, durable, autoDelete, type, arguments}]
   rabbitmq.topology.exchanges: [{name, type, durable, autoDelete, arguments}]
   rabbitmq.topology.bindings: [{name, source, destination, destinationType, routingKey, arguments}]
@@ -49,6 +54,11 @@ spec:
     additionalConfig: |
       queue_leader_locator: balanced
       cluster_partition_handling: pause_minority
+      {{- /* a float: RabbitMQ refuses "1" */}}
+      vm_memory_high_watermark.relative = {{ printf "%.2f" (float64 (.Values.rabbitmq.memoryHighWatermarkRelative | default 1.0)) }}
+      {{- with (hasKey .Values.rabbitmq "walMaxSizeBytes" | ternary .Values.rabbitmq.walMaxSizeBytes 67108864) }}
+      raft.wal_max_size_bytes = {{ int64 . }}
+      {{- end }}
       {{- with .Values.rabbitmq.additionalConfig }}
       {{- . | trim | nindent 6 }}
       {{- end }}
