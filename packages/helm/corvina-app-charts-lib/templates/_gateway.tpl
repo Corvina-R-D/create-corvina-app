@@ -70,7 +70,12 @@ data:
           containers:
             - name: istio-proxy
               resources:
-                {{- toYaml .Values.gateway.resources | nindent 18 }}
+                {{- $res := include "corvina-app-charts-lib.resources" (dict "context" . "resources" .Values.gateway.resources) | fromYaml }}
+                {{- if .Values.resourceShape }}
+                {{- /* istiod merges this into its injection template: the explicit null drops the CPU limit it adds */}}
+                {{- $_ := set $res "limits" (set ($res.limits | default dict) "cpu" nil) }}
+                {{- end }}
+                {{- toYaml $res | nindent 18 }}
   {{- with .Values.gateway.autoscaling }}
   horizontalPodAutoscaler: |
     spec:

@@ -170,7 +170,8 @@ spec:
           {{- end }}
           resources:
             requests:
-              cpu: 100m
+              {{- /* the pod reserves the larger of its init and main requests: keep the waiter small */}}
+              cpu: {{ ternary "10m" "100m" ($.Values.resourceShape | default false) }}
               memory: 64Mi
             limits:
               memory: 64Mi
