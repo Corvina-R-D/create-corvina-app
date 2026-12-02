@@ -245,6 +245,9 @@ stasher:
     clusterName: {{ .StateValues.releaseName }}-rabbitmq
   serviceAccount:
     gcpServiceAccount: {{ dig "stasher-sa" "" .StateValues.workloadIdentity.gcpSaLinks | quote }}
+  # the chart's own switches (corvina-app-stasher >= 2.2.1): a parent cannot null its CPU limit
+  priorityClassName: "{{ if .StateValues | get "podPriorityClasses" false }}corvina-standard{{ end }}"
+  resourceShape: {{ .StateValues | get "resourceShape" false }}
   # one stasher deployment per queue
   instances:
     default:
