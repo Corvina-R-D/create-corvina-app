@@ -34,6 +34,12 @@ metadata:
   namespace: {{ .Release.Namespace }}
 spec:
   secretName: {{ .Values.gateway.certificateSecretName }}
+  # RSA 3072 instead of cert-manager's default RSA 2048, never ECDSA P-256 (NSA advisory, Dec 2026: 256-bit
+  # curves weakened); same as the corvina-k8s certificates. A new key at every renewal.
+  privateKey:
+    algorithm: RSA
+    size: 3072
+    rotationPolicy: Always
   issuerRef:
     # The issuer created previously
     name: {{ .Values.gateway.issuer.name }}
@@ -50,6 +56,10 @@ metadata:
   namespace: {{ .Release.Namespace }}
 spec:
   secretName: {{ .Values.gateway.certificateSecretName }}
+  privateKey:
+    algorithm: RSA
+    size: 3072
+    rotationPolicy: Always
   issuerRef:
     kind: ClusterIssuer
     name: minikube-fake-letsencrypt-ca
