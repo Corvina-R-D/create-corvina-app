@@ -35,6 +35,14 @@ meshConfig:
   discoverySelectors:
   - matchLabels:
       kubernetes.io/metadata.name: {{ .Release.Namespace }}
+  # Post-quantum hybrid key exchange (ML-KEM + X25519) first on the app gateway (same as the corvina-k8s
+  # gateways). Envoy's default list is X25519 and P-256 only; they stay as fallbacks, so classical and TLS 1.2
+  # clients are unaffected.
+  tlsDefaults:
+    ecdhCurves:
+    - X25519MLKEM768
+    - X25519
+    - P-256
   # Istio's default format, plus the client TLS parameters with tlsClientLogging (same as the corvina-k8s gateways).
   # The upstream service time is Envoy's own timing (request sent upstream -> response headers received) instead of
   # %RESP(X-ENVOY-UPSTREAM-SERVICE-TIME)%: the gateways no longer send that header (remove-proxy-headers)
