@@ -10,6 +10,8 @@ import { Logger } from '../utils/logger';
 const KID = 'test-key';
 const { privateKey, publicKey } = generateKeyPairSync('rsa', { modulusLength: 2048 });
 const other = generateKeyPairSync('rsa', { modulusLength: 2048 });
+const next = generateKeyPairSync('rsa', { modulusLength: 2048 });
+const p384 = generateKeyPairSync('ec', { namedCurve: 'P-384' });
 
 const memoryCache = (): ICacheService => {
   const values = new Map<string, unknown>();
@@ -24,7 +26,7 @@ const memoryCache = (): ICacheService => {
   };
 };
 
-const jwk = (key: typeof publicKey) => ({ ...key.export({ format: 'jwk' }), kid: KID, alg: 'RS256', use: 'sig' });
+const jwk = (key: typeof publicKey, kid = KID, alg = 'RS256') => ({ ...key.export({ format: 'jwk' }), kid, alg, use: 'sig' });
 
 describe('CorvinaJwtService', () => {
   let server: Server;
@@ -43,8 +45,8 @@ describe('CorvinaJwtService', () => {
     return new CorvinaJwtService(new Logger(), installationService, cache);
   };
 
-  const sign = (payload: object = {}, key = privateKey, kid = KID) =>
-    jwt.sign({ iss: baseUrl, preferred_username: 'user', realm_access: { roles: [] }, ...payload }, key, { algorithm: 'RS256', keyid: kid });
+  const sign = (payload: object = {}, key: jwt.Secret = privateKey, kid = KID, algorithm: jwt.Algorithm = 'RS256') =>
+    jwt.sign({ iss: baseUrl, preferred_username: 'user', realm_access: { roles: [] }, ...payload }, key, { algorithm, keyid: kid });
 
   beforeAll(async () => {
     server = createServer((req, res) => {
@@ -59,6 +61,11 @@ describe('CorvinaJwtService', () => {
       } else if (req.url === '/certs') {
         jwksRequests += 1;
         res.end(JSON.stringify({ keys: [jwk(publicKey)] }));
+      } else if (req.url === '/rotated/.well-known/openid-configuration') {
+        res.end(JSON.stringify({ issuer: `${baseUrl}/rotated`, jwks_uri: `${baseUrl}/rotated/certs` }));
+      } else if (req.url === '/rotated/certs') {
+        // a realm during a key rotation: the new RSA key, the old one (passive) and a P-384 key
+        res.end(JSON.stringify({ keys: [jwk(next.publicKey, 'next'), jwk(publicKey), jwk(p384.publicKey, 'p384', 'ES384')] }));
       } else if (req.url === '/other/certs') {
         res.end(JSON.stringify({ keys: [jwk(other.publicKey)] }));
       } else {
@@ -76,6 +83,7 @@ describe('CorvinaJwtService', () => {
     installations = {
       'i/o': { openIdConfigurationUrl: `${baseUrl}/.well-known/openid-configuration` },
       'i/other': { openIdConfigurationUrl: `${baseUrl}/other/.well-known/openid-configuration` },
+      'i/rotated': { openIdConfigurationUrl: `${baseUrl}/rotated/.well-known/openid-configuration` },
       'i/same-keys': { openIdConfigurationUrl: `${baseUrl}/same-keys/.well-known/openid-configuration` },
     };
     jwksRequests = 0;
@@ -140,6 +148,29 @@ describe('CorvinaJwtService', () => {
     await createService('*').validateBearerToken({ token: sign(), instanceId: 'i', organizationId: 'o' });
 
     expect(jwksRequests).toBe(1);
+  });
+
+  it('validates the tokens of every key of the realm, by kid (key rotation)', async () => {
+    const input = { instanceId: 'i', organizationId: 'rotated' };
+    const iss = `${baseUrl}/rotated`;
+
+    await expect(service.validateBearerToken({ token: sign({ iss }), ...input })).resolves.toMatchObject({ preferred_username: 'user' });
+    await expect(service.validateBearerToken({ token: sign({ iss }, next.privateKey, 'next'), ...input })).resolves.toMatchObject({ iss });
+    await expect(service.validateBearerToken({ token: sign({ iss }, next.privateKey, 'next', 'PS256'), ...input })).resolves.toMatchObject({ iss });
+    await expect(service.validateBearerToken({ token: sign({ iss }, p384.privateKey, 'p384', 'ES384'), ...input })).resolves.toMatchObject({ iss });
+    // a kid names the key: another key of the realm does not verify it
+    await expect(service.validateBearerToken({ token: sign({ iss }, next.privateKey), ...input })).rejects.toThrow('invalid signature');
+  });
+
+  it('rejects the algorithms the realm keys cannot be used with', async () => {
+    const iss = `${baseUrl}/rotated`;
+    const input = { instanceId: 'i', organizationId: 'rotated' };
+    // HS256 with the public key as the secret (algorithm confusion), RS512 not in the list
+    const pem = next.publicKey.export({ format: 'pem', type: 'spki' }) as string;
+    const forged = jwt.sign({ iss, preferred_username: 'user' }, pem, { algorithm: 'HS256', keyid: 'next' });
+
+    await expect(service.validateBearerToken({ token: forged, ...input })).rejects.toThrow('invalid algorithm');
+    await expect(service.validateBearerToken({ token: sign({ iss }, next.privateKey, 'next', 'RS512'), ...input })).rejects.toThrow('invalid algorithm');
   });
 
   it('validates the token when the cache fails', async () => {

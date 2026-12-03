@@ -137,9 +137,10 @@ async list(@Query('page', ParsePagePipe) page: number, @Query('pageSize', ParseP
 
 ## Auth
 
-The token is validated against the realm of the installation: its signature (RS256) with the keys of the realm and its `iss`
-with the `issuer` of the realm. The openid configuration and the keys are cached for a day (per realm); a JWKS
-fetch is rate limited per realm, the openid configuration and JWKS requests time out after 5 seconds, and a cache failure falls back to the identity provider.
+The token is validated against the realm of the installation: its signature (RS256, PS256 or ES384) with the key of the
+realm named by its `kid`, and its `iss` with the `issuer` of the realm. The openid configuration is cached for a day and
+each key for 10 minutes (per realm): during a key rotation the tokens of the new key verify at once and a removed key
+stops verifying within 10 minutes; a JWKS fetch is rate limited per realm, the openid configuration and JWKS requests time out after 5 seconds, and a cache failure falls back to the identity provider.
 The `openIdConfigurationUrl` of a lifecycle event body (`POST /v1/<eventType>`) is used only when the installation does
 not exist: for the `installed` event, and for an `uninstalled` event that has nothing to remove.
 
