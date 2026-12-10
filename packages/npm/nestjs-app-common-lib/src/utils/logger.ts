@@ -2,7 +2,7 @@ import { Injectable } from '@nestjs/common';
 import pino from 'pino';
 
 /** headers that carry credentials: lowercase as node gives them, capitalized as axios sends them */
-const SENSITIVE_HEADERS = ['authorization', 'proxy-authorization', 'cookie', 'set-cookie'].flatMap((name) => [
+const SENSITIVE_HEADERS = ['authorization', 'proxy-authorization', 'cookie', 'set-cookie', 'x-api-key'].flatMap((name) => [
   name,
   name.replace(/(^|-)([a-z])/g, (_, dash: string, letter: string) => `${dash}${letter.toUpperCase()}`),
 ]);

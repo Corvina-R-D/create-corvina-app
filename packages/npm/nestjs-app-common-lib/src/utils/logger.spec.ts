@@ -18,9 +18,9 @@ describe('Logger options', () => {
     const { lines, logger } = capture();
 
     logger.warn({ msg: '404: GET /missing', headers: { authorization: 'Bearer secret', cookie: 'session=secret', host: 'example.com' } });
-    logger.info({ req: { headers: { 'proxy-authorization': 'Basic secret', 'x-request-id': '1' } } }, 'request');
+    logger.info({ req: { headers: { 'proxy-authorization': 'Basic secret', 'x-api-key': 'secret', 'x-request-id': '1' } } }, 'request');
     const axiosError = Object.assign(new Error('Request failed'), {
-      config: { headers: { Authorization: 'Bearer secret' } },
+      config: { headers: { Authorization: 'Bearer secret', 'X-Api-Key': 'secret' } },
       response: { status: 401, config: { headers: { Authorization: 'Bearer secret', 'Set-Cookie': 'secret' } } },
     });
     logger.error({ err: axiosError });
@@ -28,8 +28,8 @@ describe('Logger options', () => {
 
     expect(JSON.stringify(lines)).not.toContain('secret');
     expect(lines[0].headers).toEqual({ authorization: '[REDACTED]', cookie: '[REDACTED]', host: 'example.com' });
-    expect(lines[1].req.headers).toEqual({ 'proxy-authorization': '[REDACTED]', 'x-request-id': '1' });
-    expect(lines[2].err.config.headers.Authorization).toBe('[REDACTED]');
+    expect(lines[1].req.headers).toEqual({ 'proxy-authorization': '[REDACTED]', 'x-api-key': '[REDACTED]', 'x-request-id': '1' });
+    expect(lines[2].err.config.headers).toEqual({ Authorization: '[REDACTED]', 'X-Api-Key': '[REDACTED]' });
     expect(lines[2].err.response.status).toBe(401);
   });
 
