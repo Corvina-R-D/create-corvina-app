@@ -1,6 +1,15 @@
 import { Injectable } from '@nestjs/common';
 import pino from 'pino';
 
+/** headers that carry credentials: lowercase as node gives them, capitalized as axios sends them */
+const SENSITIVE_HEADERS = ['authorization', 'proxy-authorization', 'cookie', 'set-cookie', 'x-api-key'].flatMap((name) => [
+  name,
+  name.replace(/(^|-)([a-z])/g, (_, dash: string, letter: string) => `${dash}${letter.toUpperCase()}`),
+]);
+
+/** paths of those headers in any log line: in a headers object at the top or nested up to 3 levels, as in req.headers or err.config.headers */
+const REDACTED_PATHS = SENSITIVE_HEADERS.flatMap((name) => ['', '*.', '*.*.', '*.*.*.'].map((prefix) => `${prefix}headers["${name}"]`));
+
 /** pino options of Logger, also for the Nest bootstrap logger */
 export const getLoggerOptions = (): pino.LoggerOptions => ({
   level: process.env.LOG_LEVEL || 'info',
@@ -10,6 +19,8 @@ export const getLoggerOptions = (): pino.LoggerOptions => ({
       return { level: label };
     },
   },
+  // credentials never reach the logs: a bearer token in a log is a token anyone with log access can use
+  redact: { paths: REDACTED_PATHS, censor: '[REDACTED]' },
   // Error fields serialized with message and stack: an Error has no enumerable properties, so it would log as {}
   serializers: {
     err: pino.stdSerializers.err,
