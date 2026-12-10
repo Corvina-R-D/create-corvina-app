@@ -31,7 +31,7 @@ dependencies:
 [|- end |]
 [|- if .StasherEnabled |]
   - name: corvina-app-stasher
-    version: "~2.2.1"
+    version: "2.3.0"
     repository: oci://europe-docker.pkg.dev/corvina-app-stasher/charts
     alias: stasher
     condition: stasher.enabled
