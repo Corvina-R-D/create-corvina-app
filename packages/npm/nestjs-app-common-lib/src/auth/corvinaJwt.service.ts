@@ -48,6 +48,16 @@ const ONE_DAY = 60 * 60 * 24;
 const FETCH_TIMEOUT = 5000;
 /** JWKS requests per minute of a realm: a token with an unknown kid cannot flood the identity provider */
 const JWKS_REQUESTS_PER_MINUTE = 10;
+/**
+ * seconds a key of a realm is cached: a key removed from the realm (key rotation, compromised key) stops verifying
+ * after this; a new key (unknown kid) is fetched at once, within the rate limit
+ */
+const KEY_TTL = 10 * 60;
+/**
+ * signature algorithms of the realm keys: RS256 (Keycloak's default), and RSA-PSS and P-384 for realms that move to
+ * them (NSA advisory, Dec 2026: no 256-bit curves). Asymmetric only: the key type of the kid must match the algorithm
+ */
+const SIGNING_ALGORITHMS: jwt.Algorithm[] = ['RS256', 'PS256', 'ES384'];
 
 /**
  * Cache key of the openid configuration CorvinaJwtService caches for a realm:
@@ -153,14 +163,14 @@ export class CorvinaJwtService implements ICorvinaJwtService {
     };
 
     // the realm of the token must be the one of the installation: its keys could be cached for another realm
-    const decoded = await verify(token, getKey, { issuer, algorithms: ['RS256'] });
+    const decoded = await verify(token, getKey, { issuer, algorithms: SIGNING_ALGORITHMS });
 
     this._logger.trace(`Token verified : ${JSON.stringify(decoded)}`);
 
     return decoded;
   }
 
-  /** public key of the realm, cached for a day */
+  /** public key of the realm with this kid, cached for KEY_TTL */
   private async getSigningKey(jwksUri: string, kid: string | undefined): Promise<string> {
     const cacheKey = `jwks-${jwksUri}-${kid}`;
 
@@ -179,7 +189,7 @@ export class CorvinaJwtService implements ICorvinaJwtService {
     const publicKey = key.getPublicKey();
 
     try {
-      await this._cacheService.set(cacheKey, publicKey, ONE_DAY);
+      await this._cacheService.set(cacheKey, publicKey, KEY_TTL);
     } catch (error) {
       this._logger.warn({ msg: `Unable to cache the key ${kid} of ${jwksUri}`, error });
     }
@@ -196,7 +206,7 @@ export class CorvinaJwtService implements ICorvinaJwtService {
       client = new JwksClient({
         jwksUri,
         cache: true,
-        cacheMaxAge: ONE_DAY * 1000,
+        cacheMaxAge: KEY_TTL * 1000,
         rateLimit: true,
         jwksRequestsPerMinute: JWKS_REQUESTS_PER_MINUTE,
         timeout: FETCH_TIMEOUT,
