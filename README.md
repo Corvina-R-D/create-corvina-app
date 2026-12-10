@@ -68,7 +68,7 @@ We use to develop our application using minikube on our laptop. For that reason,
 
 Moreover to easily handle deployment on different environments, we leverage the power of helmfile. A utility script `deploy.sh <environment>` wraps call to Helmfile to deploy the application on a specific kubernetes cluster. The script will use the environment name to select the values specific for it.
 
-When the app is scaffolded with `--stasher`, [corvina-app-stasher](https://github.com/Corvina-R-D/corvina-app-stasher) is added as a dependency of the `corvina-app-{name}` chart (`alias: stasher`), pulled from `oci://europe-docker.pkg.dev/corvina-app-stasher/charts`, and configured under the `stasher` key of `helm-charts/base.yaml.gotmpl`. Pulling it locally requires being logged in to the registry (`gcloud auth configure-docker europe-docker.pkg.dev`). The dependency `version` is a patch-level range (`~X.Y.Z`): `helm dependency update` picks up new stasher patch releases, bump it in `Chart.yaml` for minor/major upgrades.
+When the app is scaffolded with `--stasher`, [corvina-app-stasher](https://github.com/Corvina-R-D/corvina-app-stasher) is added as a dependency of the `corvina-app-{name}` chart (`alias: stasher`), pulled from `oci://europe-docker.pkg.dev/corvina-app-stasher/charts`, and configured under the `stasher` key of `helm-charts/base.yaml.gotmpl`. Pulling it locally requires being logged in to the registry (`gcloud auth configure-docker europe-docker.pkg.dev`). The dependency `version` is pinned to an exact stasher release (`X.Y.Z`): bump it in `Chart.yaml` to upgrade, patches included.
 
 After scaffolding, lock the chart dependencies and commit the lock file:
 
