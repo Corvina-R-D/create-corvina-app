@@ -15,6 +15,11 @@ pilot:
   autoscaleEnabled: false
   env:
     PILOT_SCOPE_GATEWAY_TO_NAMESPACE: true
+    # the gateway gets only the clusters its routes name (and the meshConfig extension providers). An EnvoyFilter that
+    # calls another service (ext_authz, Lua httpCall...) lists it in the envoyfilter.istio.io/referenced-services
+    # annotation; an ExternalName Service is not followed to the ServiceEntry it aliases, so a route names that host
+    # directly (backendRef group networking.istio.io, kind Hostname)
+    PILOT_FILTER_GATEWAY_CLUSTER_CONFIG: true
   resources:
 {{- if .StateValues | get "resourceShape" false }}
     # memory request = limit, no CPU limit: VPA targets 90-104Mi across the addon apps (internal-qa, 2026-11)
