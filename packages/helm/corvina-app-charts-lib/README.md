@@ -159,6 +159,14 @@ generates the Deployment and the Service `<app>-gateway-istio`; `gateway.service
 `gateway.networking.k8s.io/gateway-name: <app>-gateway`, which the NetworkPolicies and the PodMonitor select. Routes are Gateway API
 resources; use an Istio resource (`EnvoyFilter`, `DestinationRule`, `ServiceEntry`) only for what Gateway API cannot do.
 
+The app istiod runs with `PILOT_FILTER_GATEWAY_CLUSTER_CONFIG`: the gateway gets only the clusters of the services its
+routes name, and of the meshConfig extension providers. An `EnvoyFilter` that calls another service (an `ext_authz`
+`server_uri.cluster`, a Lua `httpCall`...) must list that service in the annotation
+`envoyfilter.istio.io/referenced-services` (comma-separated hostnames), otherwise the call fails with `ClusterNotFound`.
+A route to an external host names the host itself (`backendRefs: [{group: networking.istio.io, kind: Hostname, name:
+<host>, port: ...}]`, with its `ServiceEntry`): an `ExternalName` Service aliases to the `ServiceEntry`, whose cluster
+the gateway does not get.
+
 ## Release
 
 Push the `corvina-app-charts-lib-X.Y.Z` tag: the `publish-corvina-app-charts-lib.yaml` workflow pushes the chart
