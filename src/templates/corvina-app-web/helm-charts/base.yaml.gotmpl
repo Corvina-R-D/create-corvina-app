@@ -19,6 +19,11 @@ networkPolicy:
     cidr: {{ .StateValues | get "kubeApiServerCidr" "" | quote }}
     port: {{ .StateValues | get "kubeApiServerPort" 443 }}
 
+# traces of the backends to the OpenObserve of the cluster (corvina-app-charts-lib telemetry), filterable by namespace
+telemetry:
+  enabled: {{ .StateValues | get "enableTelemetryTraces" false }}
+  environment: {{ .Environment.Name }}
+
 
 imagePullPolicy: Always
 

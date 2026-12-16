@@ -9,6 +9,8 @@ NetworkPolicy of one workload, adapted from corvina-k8s corvina-common.networkPo
     dns               egress to the cluster DNS on port 53, true by default; the metadata server stays closed
     peers             egress to pods: [{name, podLabels, namespace, ports}]; no ports means every port
     apiServer         egress to the Kubernetes API (.Values.networkPolicy.apiServer.cidr)
+    telemetry         egress to the OpenTelemetry collector agents (.Values.networkPolicy.telemetry) on 4317 and 4318,
+                      when .Values.telemetry.enabled
     internetPorts     egress to the public internet: 0.0.0.0/0 except .Values.networkPolicy.privateCidrs, and on the same
                       ports to the gateways of this cluster (networkPolicy.inClusterGateways): a public host it serves
                       is short-circuited to their pods, private addresses
@@ -40,6 +42,10 @@ names, or {port, endPort} ranges.
 {{- $egress = append $egress (dict
   "to" (list (dict "ipBlock" (dict "cidr" ($np.apiServer.cidr | required "networkPolicy.apiServer.cidr is required (kubeApiServerCidr of the environment)"))))
   "ports" (list (dict "port" $np.apiServer.port "protocol" "TCP"))) }}
+{{- end }}
+{{- if and $spec.telemetry (include "corvina-app-charts-lib.telemetryEnabled" $) }}
+{{- /* port numbers: the agent pods may not name them */}}
+{{- $egress = append $egress (include "corvina-app-charts-lib.networkPolicy.peerRule" (dict "peer" (merge (dict "ports" (list 4317 4318)) $np.telemetry) "direction" "to") | fromYaml) }}
 {{- end }}
 {{- with $spec.internetPorts }}
 {{- $egress = append $egress (dict
@@ -216,7 +222,7 @@ Usage: {{ include "corvina-app-charts-lib.networkPolicy.frontend" (dict "context
 
 {{/*
 Policy of a backend workload: ingress from the istio gateway; egress to DNS, postgresql, redis, rabbitmq, the
-Kubernetes API, the public internet on 443, the metadata server with a workload identity link of <name>-sa, and
+Kubernetes API, the public internet on 443, the OpenTelemetry collector with telemetry.enabled, the metadata server with a workload identity link of <name>-sa, and
 .Values.networkPolicy.corvinaIngress when set (minikube, where the Corvina hosts resolve to the in-cluster ingress)
 Usage: {{ include "corvina-app-charts-lib.networkPolicy.backend" (dict "context" $ "name" "service-managed") }}
   name  the backend name (default service): pods labelled app: <name>, overrides in .Values.networkPolicy.<name>
@@ -237,6 +243,7 @@ Usage: {{ include "corvina-app-charts-lib.networkPolicy.backend" (dict "context"
   "from" (list (merge (dict "ports" (list 3000)) $gateway))
   "peers" $peers
   "apiServer" true
+  "telemetry" true
   "internetPorts" (list 443)
   "workloadIdentity" (not (empty (dig "gcpSaLinks" (printf "%s-sa" $name) "" ($.Values.workloadIdentity | default dict))))
 }}

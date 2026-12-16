@@ -105,7 +105,8 @@ backend image with the service-config ConfigMap and the service.* values; more b
 another role) are more includes with another name.
 Usage: {{ include "corvina-app-charts-lib.backend" (dict "context" $ "name" "service-managed" "serviceName" "my-service" "extraEnv" (list ...)) }}
   name         Deployment <name>-deployment, container <name>, pods labelled app: <name>, ServiceAccount <name>-sa
-               (default service)
+               (default service); with telemetry.enabled, OTEL_SERVICE_NAME is the chart name for "service",
+               <chart name>-<name> for the others
   serviceName  Kubernetes Service (default <name>-service)
   extraEnv     env vars added to the container (tpl allowed), after the defaults
   replicas     default .Values.service.replicas, 1 when not set
@@ -205,6 +206,9 @@ spec:
             {{- with $.Values.service.extraCa }}
             - name: NODE_EXTRA_CA_CERTS
               value: /cacerts/ca.crt
+            {{- end }}
+            {{- with include "corvina-app-charts-lib.telemetryEnv" (dict "context" $ "serviceName" (ternary $.Chart.Name (printf "%s-%s" $.Chart.Name $name) (eq $name "service"))) }}
+            {{- . | nindent 12 }}
             {{- end }}
             {{- with .extraEnv }}
             {{- tpl (toYaml .) $ | nindent 12 }}

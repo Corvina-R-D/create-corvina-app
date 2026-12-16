@@ -6,3 +6,6 @@ workloadIdentity:
   gcpSaLinks: {}
 # client TLS parameters in the ingress access logs
 tlsClientLogging: false
+# traces of the backends to OpenObserve: only on the clusters where corvina-k8s deploys it (deployOpenObserve,
+# enableTelemetryTraces of corvina-k8s charts/envs), elsewhere nothing receives them
+enableTelemetryTraces: false
