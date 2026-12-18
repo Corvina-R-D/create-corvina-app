@@ -71,6 +71,26 @@ defaults:
     #   - name: FOO
     #     value: bar
 
+  # OpenTelemetry of the backends (corvina-app-charts-lib.telemetryEnv), same keys as global.telemetry of corvina-k8s
+  # corvina-app. The traces are pushed over OTLP to the otel-collector agents of the cluster (observability namespace,
+  # corvina-k8s charts/observability), which tail-sample them into OpenObserve and hold its credentials: the app
+  # carries none. Only where corvina-k8s deploys OpenObserve (deployOpenObserve): elsewhere nothing listens on the
+  # endpoint. The backend reads the OTEL_* variables with the OpenTelemetry Node SDK.
+  telemetry:
+    # OTEL_* env vars of the backend containers and egress of their NetworkPolicy to the collector
+    enabled: false
+    endpoint: http://otel-collector.observability:4317
+    protocol: grpc
+    # deployment.environment.name resource attribute, to tell environments apart: the helmfile environment
+    # environment: internal-qa
+    tracesExporter: otlp
+    # head sampling always on: the collector samples at the tail, keeping errors and slow traces whole
+    sampler: parentbased_always_on
+    samplerArg: ""
+    # metrics reach Prometheus by scrape: OTLP would duplicate them
+    metricsExporter: none
+    logsExporter: none
+
   migrator:
     # retries of the migrator Job
     backoffLimit: 100
@@ -135,6 +155,11 @@ defaults:
       namespace: prometheus-system
       podLabels:
         app.kubernetes.io/name: prometheus
+    # OpenTelemetry collector agents the backends push to (telemetry.enabled): ports 4317 and 4318
+    telemetry:
+      namespace: observability
+      podLabels:
+        app: otel-collector
     platform:
       coreNamespace: prod
       deviceExtAuthzLabels:

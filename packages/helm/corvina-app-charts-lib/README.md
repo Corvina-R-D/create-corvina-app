@@ -54,7 +54,8 @@ The templates read their defaults from the values: without the `import-values` o
 | `frontend` `(dict "context" $ "name" "app-managed" "image" ... "tag" ...)` | another frontend workload (Deployment, Service, ServiceAccount) |
 | `backend` `(dict "context" $ "name" "service-managed" "serviceName" ... "extraEnv" (list ...))` | another backend workload of the backend image with the service-config ConfigMap (Deployment, Service, ServiceAccount, RoleBinding) |
 | `networkPolicy.frontend` / `networkPolicy.backend` `(dict "context" $ "name" ...)` | the policy of such a workload, overridable with `networkPolicy.<name>` |
-| `networkPolicy` `(dict "context" $ "workload" ... "podLabels" ... "spec" ...)` | the policy of any other workload, see the comment in `_network-policy.tpl` |
+| `networkPolicy` `(dict "context" $ "workload" ... "podLabels" ... "spec" ...)` | the policy of any other workload, see the comment in `_network-policy.tpl`; `"telemetry" true` in its spec opens the egress to the OpenTelemetry collector |
+| `telemetryEnv` `(dict "context" $ "serviceName" ... "version" ...)` | the `OTEL_*` env vars of [Telemetry](#telemetry) for a container of the app's own templates; nothing with `telemetry.enabled` false |
 | `serviceAccount` `(dict "name" ... "context" $)` | ServiceAccount with the workload identity link of `workloadIdentity.gcpSaLinks.<name>` |
 | `image` `(dict "context" $ "name" "k8sWaitFor")`, `image.k8sWaitFor` | a default image of the library `values.yaml` (`k8sWaitFor`, `rabbitmq`, `registration`), with the `images.<name>.registry`, `.repository` and `.tag` overrides |
 | `dockerhubImage` `(dict "context" $ "image" "bitnami/kubectl:1.31")` | a Docker Hub image pulled through `global.imageRegistry`: use it for any other image of the app templates instead of writing the registry |
@@ -63,11 +64,46 @@ The templates read their defaults from the values: without the `import-values` o
 | `labels` / `selectorLabels` / `fullname` | the usual chart labels and names |
 | `externalSecretsGenerator` / `generatedSecret` | generated passwords |
 
+## Telemetry
+
+Traces of the backends in [OpenObserve](https://openobserve.ai/), as the platform services do (corvina-k8s
+`global.telemetry`). The backend pushes them over OTLP to the `otel-collector` agents of the cluster (namespace
+`observability`), which tail-sample them (errors and slow traces kept whole, the rest capped) and export them to
+OpenObserve with its credentials: the app carries none. Only the clusters where corvina-k8s deploys OpenObserve
+(`deployOpenObserve`) run the collector's OTLP receiver.
+
+With `telemetry.enabled`:
+
+- the backend containers (`service` and the other `backend` workloads) get the `OTEL_*` variables of the
+  OpenTelemetry SDK: `OTEL_SERVICE_NAME` is the chart name (`corvina-app-<name>`), `<chart name>-<name>` for another
+  backend, and `OTEL_RESOURCE_ATTRIBUTES` carries `service.namespace` (`appName`, e.g. `ota`), `service.version`
+  (the image tag), `deployment.environment.name`
+  (`telemetry.environment`), `k8s.namespace.name` (the release namespace), `k8s.pod.name` and `k8s.pod.uid` (downward
+  API). The apps and the platform share one OpenObserve organization: the traces of an app are filtered by
+  `service.namespace`, or by namespace as the Prometheus metrics are; from the pod uid the collector adds the
+  deployment, node and pod labels;
+- their NetworkPolicies allow the egress to the collector agents (`networkPolicy.telemetry`) on 4317 and 4318.
+
+The backend reads the variables with the OpenTelemetry Node SDK, started before the app, e.g. with the zero-code
+instrumentation (`@opentelemetry/api` and `@opentelemetry/auto-instrumentations-node` as dependencies):
+
+```sh
+node --require @opentelemetry/auto-instrumentations-node/register dist/main.js
+```
+
+The scaffold's `base.yaml.gotmpl` sets `telemetry.enabled` from `enableTelemetryTraces` of `envs/<env>.yaml` and
+`telemetry.environment` to the helmfile environment:
+
+```yaml
+# envs/<env>.yaml of an environment whose cluster runs OpenObserve
+enableTelemetryTraces: true
+```
+
 ## NetworkPolicies
 
 Every workload gets ingress and egress rules (adapted from `corvina-common.networkPolicy` in corvina-k8s): the
-frontend only receives from the gateway; the backend reaches DNS, postgres, redis, rabbitmq, the Kubernetes API
-and the public internet on 443 (the metadata server only with a workload identity link; on minikube, where the
+frontend only receives from the gateway; the backend reaches DNS, postgres, redis, rabbitmq, the Kubernetes API,
+the OpenTelemetry collector with `telemetry.enabled` and the public internet on 443 (the metadata server only with a workload identity link; on minikube, where the
 Corvina hosts resolve to the in-cluster http gateway, `values.minikube.yaml` sets it as `networkPolicy.corvinaIngress`); the migrator reaches DNS,
 postgres and the Kubernetes API; istiod, the gateway and rabbitmq only talk to each other, to the app pods, to the
 operators and to prometheus. The gateway also admits the Corvina device ext-authz ingress (`prod`), which forwards the
@@ -86,7 +122,7 @@ Environment values: `networkPolicy.apiServer.cidr` (required, `kubeApiServerCidr
 `networkPolicy.privateCidrs` (excluded from the internet rules), `networkPolicy.inClusterGateways`
 (`{enabled, appNamespaceLabel, podSelectors}`), `networkPolicy.corvinaIngress` (`{namespace,
 podLabels, ports}`, egress of every backend), `networkPolicy.platform` (`coreNamespace`, `deviceExtAuthzLabels`,
-`rabbitmqOperatorNamespace`) and `networkPolicy.prometheus` (`{namespace, podLabels}`) for another platform. Per
+`rabbitmqOperatorNamespace`), `networkPolicy.prometheus` and `networkPolicy.telemetry` (`{namespace, podLabels}`) for another platform. Per
 workload, `networkPolicy.<workload>` adds `extraPeers`, `extraFrom` (`{<name>: {podLabels, namespace, cidr, ports}}`,
 or raw `namespaceSelector` / `podSelector`,
 a map so that values files merge, or a list), raw `extraEgress` / `extraIngress`, or overrides the defaults, e.g.
@@ -128,6 +164,11 @@ examples. Maps merge with the defaults (`null` drops a key), lists replace them.
 | `service.automountServiceAccountToken` | `false` | `true` mounts the ServiceAccount token in the backend container, for backends calling the Kubernetes API |
 | `service.extraVolumes`, `service.extraVolumeMounts` _tpl_ | | extra volumes of the backend pod and their mounts |
 | `service.extraEnv` _tpl_ | | extra env vars of the backend container |
+| `telemetry.enabled` | `false` | traces of the backends to OpenObserve, see [Telemetry](#telemetry) |
+| `telemetry.environment` | | `deployment.environment.name` of the traces: the environment name |
+| `telemetry.endpoint`, `telemetry.protocol` | `http://otel-collector.observability:4317`, `grpc` | OTLP endpoint of the collector agents |
+| `telemetry.sampler`, `telemetry.samplerArg` | `parentbased_always_on` | head sampling; the collector already samples at the tail |
+| `telemetry.tracesExporter`, `telemetry.metricsExporter`, `telemetry.logsExporter` | `otlp`, `none`, `none` | the metrics reach Prometheus by scrape |
 | `migrator.extraEnv` _tpl_ | | extra env vars of the migrator container |
 | `migrator.postgresService` _tpl_ | `service.postgresHost` | postgresql service the migrator waits for |
 | `migrator.backoffLimit` | `100` | retries of the migrator Job |
