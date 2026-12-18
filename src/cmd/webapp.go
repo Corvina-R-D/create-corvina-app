@@ -501,7 +501,7 @@ func runNpmInstallForEachPackageJson(ctx context.Context) (err error) {
 
 // destinationPath maps a template path to the generated one: the root "corvina-app-web" folder becomes the
 // destination folder, while the nested chart folder (helm-charts/corvina-app-web) is always named after the app,
-// to match the chart name referenced by Chart.yaml and helmfile.yaml
+// to match the chart name referenced by Chart.yaml and helmfile.yaml.gotmpl
 func destinationPath(templatePath string, destinationFolder string, name string) string {
 	relativePath := strings.TrimPrefix(templatePath, "corvina-app-web")
 	relativePath = strings.Replace(relativePath, "corvina-app-web", fmt.Sprintf("corvina-app-%s", name), 1)
