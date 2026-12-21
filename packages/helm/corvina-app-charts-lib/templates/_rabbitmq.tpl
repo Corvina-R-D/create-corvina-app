@@ -54,6 +54,9 @@ spec:
     additionalConfig: |
       queue_leader_locator: balanced
       cluster_partition_handling: pause_minority
+      # 128 MiB, the 3.x default. RabbitMQ 4.0 lowers the default to 16 MiB, which would close the
+      # channel of any publisher sending a larger message. Pinned until real sizes are measured.
+      max_message_size = 134217728
       {{- /* a float: RabbitMQ refuses "1" */}}
       vm_memory_high_watermark.relative = {{ printf "%.2f" (float64 (.Values.rabbitmq.memoryHighWatermarkRelative | default 1.0)) }}
       {{- with (hasKey .Values.rabbitmq "walMaxSizeBytes" | ternary .Values.rabbitmq.walMaxSizeBytes 67108864) }}
