@@ -98,6 +98,7 @@ async getDevice(id: string) { ... }
 | `removeDuplicates(array)` | the strings of `array` without duplicates |
 | `chunk(array, size)` | `array` split into chunks of at most `size` items, the last one shorter (native replacement of lodash `chunk`); no chunks for a `size` lower than 1 |
 | `deepMerge(target, ...sources)` | new object with the plain objects of `sources` deep merged into `target` (native replacement of lodash `merge`); `undefined` values are skipped, arrays and other values are replaced, not merged by index |
+| `redactAuditInput(input, { redactedValue?, redactedKeys?, urlKeys? })` | deep copy of `input` to send to the audit: the values of `redactedKeys` (default `DEFAULT_REDACTED_KEYS`: `token`, `password`, `secret`, `headers`, `authorization`) become `redactedValue` (default `AUDIT_REDACTED`: `***`), and the strings of `urlKeys` (default `DEFAULT_URL_KEYS`: `url`, `uri`) lose credentials, query string and fragment. Keys match exactly, in any case. An option replaces its default: spread it to extend it, e.g. `[...DEFAULT_REDACTED_KEYS, 'apiKey']`. `{}` when `input` is not an object |
 | `isValidSemver(version)`, `semverMajor(version)` | native replacements of `semver.valid` / `semver.major` (a leading `v` is accepted); `semverMajor` throws a `TypeError` for an invalid version |
 | `addPeriod(date, period, ordinal?)` | `date` plus an ISO 8601 duration (`P1M`, `1Y`, …), `ordinal` times; month and year ends are clamped (Jan 31 + 1M = Feb 28/29) |
 | `subPeriod(date, period)` | `date` minus an ISO 8601 duration, clamped like `addPeriod` |

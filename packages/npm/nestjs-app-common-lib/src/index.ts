@@ -11,6 +11,7 @@ export * from './utils/logger';
 export * from './utils/matchUrl';
 export * from './utils/measureTime.decorator';
 export * from './utils/queueHandler';
+export * from './utils/redactAuditInput';
 export * from './utils/retry';
 export * from './utils/retry.decorator';
 export * from './utils/semver';
