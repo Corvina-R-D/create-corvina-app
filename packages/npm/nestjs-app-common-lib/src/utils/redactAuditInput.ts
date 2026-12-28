@@ -29,15 +29,19 @@ interface IRedactRules {
 
 const toKeySet = (keys: readonly string[]): Set<string> => new Set(keys.map((key) => key.toLowerCase()));
 
-/** Masks the credentials and the query string of a URL: `https://user:pw@host/p?token=x` gives `https://***@host/p?***`. */
-const redactUrl = (value: string, redactedValue: string): string => {
-  const match = /^([a-z][a-z0-9+.-]*:\/\/)([^/?#]*@)?([^?#]*)(\?[^#]*)?(#.*)?$/i.exec(value);
-  if (!match) {
-    return value;
-  }
-  const [, scheme, userInfo, rest, query] = match;
-  return `${scheme}${userInfo ? `${redactedValue}@` : ''}${rest}${query ? `?${redactedValue}` : ''}`;
-};
+/** optional `scheme://` or `//` with its credentials, then path, query string and fragment: it matches any string, on more lines too */
+const URL_PATTERN = /^(?:((?:[a-z][a-z0-9+.-]*:)?\/\/)([^/?#]*@)?)?([^?#]*)(\?[^#]*)?(#[\s\S]*)?$/i;
+
+/**
+ * Masks the credentials and the query string of a URL and removes its fragment: `https://user:pw@host/p?token=x#f` gives
+ * `https://***@host/p?***`. The URL can also be protocol-relative (`//user:pw@host/p`) or relative (`/p?token=x`).
+ */
+const redactUrl = (value: string, redactedValue: string): string =>
+  value.replace(
+    URL_PATTERN,
+    (_, prefix: string | undefined, userInfo: string | undefined, rest: string, query: string | undefined) =>
+      `${prefix ?? ''}${userInfo ? `${redactedValue}@` : ''}${rest}${query ? `?${redactedValue}` : ''}`
+  );
 
 const redactValue = (value: unknown, rules: IRedactRules): unknown => {
   if (Array.isArray(value)) {

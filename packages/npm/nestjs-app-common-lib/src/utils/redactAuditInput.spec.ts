@@ -60,6 +60,20 @@ describe('redactAuditInput', () => {
     expect(redactAuditInput({ url: '/relative/path' })).toEqual({ url: '/relative/path' });
   });
 
+  it.each([
+    ['/callback?token=secret#fragment', '/callback?***'],
+    ['/callback#access_token=secret', '/callback'],
+    ['callback?token=secret', 'callback?***'],
+    ['?token=secret', '?***'],
+    ['//user:pass@h.com/p?token=secret#fragment', '//***@h.com/p?***'],
+    ['//h.com/p', '//h.com/p'],
+    ['/users/me@h.com?token=secret', '/users/me@h.com?***'],
+    ['https://user:pass@h.com/p#line1\nline2', 'https://***@h.com/p'],
+    ['', ''],
+  ])('redacts the url %j', (url, expected) => {
+    expect(redactAuditInput({ url })).toEqual({ url: expected });
+  });
+
   it('keeps the dates', () => {
     const date = new Date();
 
